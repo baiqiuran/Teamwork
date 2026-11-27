@@ -461,7 +461,7 @@ test("Qoder 默认显示可复制的 OAuth 配置，授权与重新连接均显�
       url: f.origin + "/mcp",
       oauth: {
         enabled: true,
-        clientId: "daily-flow-codex",
+        clientId: "qoder",
         scopes: ["progress:read", "drafts:write"],
       },
     });
@@ -471,7 +471,7 @@ test("Qoder 默认显示可复制的 OAuth 配置，授权与重新连接均显�
     const request = {
       client_id: server.oauth.clientId,
       resource: server.url,
-      redirect_uri: "qoder-cn://oauth/callback",
+      redirect_uri: "http://127.0.0.1:57231/oauth/callback",
       response_type: "code",
       code_challenge_method: "S256",
       code_challenge: "A".repeat(43),

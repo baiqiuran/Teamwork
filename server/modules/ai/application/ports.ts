@@ -2,12 +2,13 @@ import type {
   AiGrant,
   AuthorizationCode,
   AccessCredential,
+  AuthorizationRequest,
   ApiKeyCredential,
 } from "../domain/ai-authorization.ts";
 import type { AiReceipt, AiOperation } from "../domain/ai-operation.ts";
 
 export interface AiAuthorizationRepository {
-  registeredRedirects(): string[];
+  registeredRedirects(clientId: AuthorizationRequest["client_id"]): string[];
   grants(memberId: string): AiGrant[];
   refresh(hash: string): { hash: string; grantId: string } | undefined;
   saveRefresh(credential: { hash: string; grantId: string }): void;

@@ -11,7 +11,7 @@ export const capabilities = [
 ] as const;
 export type Capability = (typeof capabilities)[number];
 export const authorizationRequest = z.object({
-  client_id: z.literal("daily-flow-codex"),
+  client_id: z.enum(["daily-flow-codex", "qoder"]),
   // Preserve the registered spelling for native callbacks and code exchange.
   redirect_uri: z.string().refine((uri) => URL.canParse(uri)),
   resource: z.union([
@@ -30,6 +30,12 @@ export const authorizationRequest = z.object({
   state: z.string().min(1).max(1024),
 });
 export type AuthorizationRequest = z.infer<typeof authorizationRequest>;
+export function parseAuthorizationRequest(input: unknown) {
+  const parsed = authorizationRequest.safeParse(input);
+  if (!parsed.success)
+    throw new AuthorizationError("invalid_request", "授权请求不合法。");
+  return parsed.data;
+}
 export interface AiGrant {
   id: string;
   memberId: string;
@@ -91,12 +97,18 @@ export function isLoopbackCallback(url: URL) {
 }
 
 function isRegisteredCallback(
-  uri: string,
+  request: AuthorizationRequest,
   registeredRedirects: readonly string[],
 ) {
+  const uri = request.redirect_uri;
   if (uri === qoderOAuthCallback) return registeredRedirects.includes(uri);
   const redirect = new URL(uri);
   if (!isLoopbackCallback(redirect)) return false;
+  if (
+    request.client_id === "qoder" &&
+    uri !== redirect.origin + redirect.pathname
+  )
+    return false;
   return registeredRedirects.some((value) => {
     const allowed = new URL(value);
     return (
@@ -109,15 +121,11 @@ function isRegisteredCallback(
 }
 
 export function validateAuthorization(
-  input: unknown,
+  value: AuthorizationRequest,
   resource: string,
   registeredRedirects: readonly string[],
 ) {
-  const parsed = authorizationRequest.safeParse(input);
-  if (!parsed.success)
-    throw new AuthorizationError("invalid_request", "授权请求不合法。");
-  const value = parsed.data;
-  if (!isRegisteredCallback(value.redirect_uri, registeredRedirects))
+  if (!isRegisteredCallback(value, registeredRedirects))
     throw new AuthorizationError("invalid_request", "回调地址未登记。");
   if (value.resource !== resource)
     throw new AuthorizationError("invalid_target", "目标资源不匹配。");

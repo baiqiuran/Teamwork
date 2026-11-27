@@ -24,7 +24,7 @@
 
 ## 成员连接 Qoder
 
-在日序「AI 连接 → 连接 Qoder」点击「复制连接配置」。打开 Qoder CN 的「连接器 → 添加连接器」，选择 JSON 并粘贴保存。在 Qoder 发起授权，核对日序页面上的成员权限并确认。首次连接默认申请查询团队进展和读写本人草稿。返回 Qoder 后，可让它「使用日序列出项目」验证连接。[Qoder 自定义连接器说明](https://docs.qoder.cn/qoder/connectors)
+在日序「AI 连接 → 连接 Qoder」点击「复制连接配置」。打开 Qoder CN 的「连接器 → 添加连接器」，选择 JSON 并粘贴保存。在 Qoder 发起授权，核对日序页面上的成员权限并确认。Qoder 可能申请全部五项能力，日序默认只勾选请求范围内的查询团队进展和读写本人草稿。返回 Qoder 后，可让它「使用日序列出项目」验证连接。[Qoder 自定义连接器说明](https://docs.qoder.cn/qoder/connectors)
 
 ### 通过本地 Node 包连接
 

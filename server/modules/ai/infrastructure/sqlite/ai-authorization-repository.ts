@@ -1,20 +1,26 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { AiAuthorizationRepository } from "../../application/ports.ts";
-import type { Capability } from "../../domain/ai-authorization.ts";
+import {
+  qoderOAuthCallback,
+  type Capability,
+} from "../../domain/ai-authorization.ts";
 export function aiAuthorizationRepository(
   db: DatabaseSync,
   redirects: readonly string[],
 ): AiAuthorizationRepository {
-  db.prepare(
-    "INSERT INTO ai_clients (id,name,redirect_uris) VALUES ('daily-flow-codex','Codex',?) ON CONFLICT(id) DO UPDATE SET redirect_uris=excluded.redirect_uris",
-  ).run(JSON.stringify(redirects));
+  const register = db.prepare(
+    "INSERT INTO ai_clients (id,name,redirect_uris) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET redirect_uris=excluded.redirect_uris",
+  );
+  register.run("daily-flow-codex", "Codex", JSON.stringify(redirects));
+  const qoderRedirects = ["http://127.0.0.1/oauth/callback"];
+  if (redirects.includes(qoderOAuthCallback))
+    qoderRedirects.push(qoderOAuthCallback);
+  register.run("qoder", "Qoder", JSON.stringify(qoderRedirects));
   const repository: AiAuthorizationRepository = {
-    registeredRedirects() {
+    registeredRedirects(clientId) {
       const row = db
-        .prepare(
-          "SELECT redirect_uris FROM ai_clients WHERE id='daily-flow-codex'",
-        )
-        .get();
+        .prepare("SELECT redirect_uris FROM ai_clients WHERE id=?")
+        .get(clientId);
       return row ? JSON.parse(String(row.redirect_uris)) : [];
     },
     grants(memberId) {

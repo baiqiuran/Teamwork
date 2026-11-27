@@ -1,6 +1,7 @@
 import {
   AuthorizationError,
   validateAuthorization,
+  parseAuthorizationRequest,
   qoderOAuthCallback,
   type Capability,
   type AiGrant,
@@ -19,13 +20,17 @@ export class AiAuthorization {
     private readonly security: Security,
   ) {}
   describe(input: unknown, resource: string) {
+    const request = parseAuthorizationRequest(input);
     const validated = validateAuthorization(
-      input,
+      request,
       resource,
-      this.repo.registeredRedirects(),
+      this.repo.registeredRedirects(request.client_id),
     );
     const clientName =
-      validated.request.redirect_uri === qoderOAuthCallback ? "Qoder" : "Codex";
+      request.client_id === "qoder" ||
+      request.redirect_uri === qoderOAuthCallback
+        ? "Qoder"
+        : "Codex";
     return { ...validated, clientName };
   }
   authorize(

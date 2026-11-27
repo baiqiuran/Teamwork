@@ -20,7 +20,7 @@ export function AiConnectionGuide({
             [name]: {
               type: "streamable-http",
               url: endpoint,
-              oauth: { enabled: true, clientId: "daily-flow-codex", scopes },
+              oauth: { enabled: true, clientId: "qoder", scopes },
             },
           },
         },

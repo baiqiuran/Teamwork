@@ -124,6 +124,83 @@ test("daily-flow-codex 接受完整的 Qoder 回调，换取凭证时须使用�
   assert.equal((await exchange(callback)).status, 200);
 });
 
+test("Qoder 桌面端使用自己的客户端 ID 和本机动态端口完成授权", async (t) => {
+  const f = await fixture(t);
+  const verifier = "v".repeat(43);
+  const callback = "http://127.0.0.1:57231/oauth/callback";
+  const request = {
+    client_id: "qoder",
+    redirect_uri: callback,
+    resource: `${f.origin}/mcp`,
+    response_type: "code",
+    code_challenge_method: "S256",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    scope: "progress:read drafts:write diaries:submit tasks:write shares:manage",
+    state: "qoder-desktop-test",
+  };
+  const authorizePage = (fields: Record<string, string>) =>
+    fetch(
+      `${f.origin}/oauth/authorize?${new URLSearchParams({ ...request, ...fields })}`,
+      { redirect: "manual" },
+    );
+  assert.equal((await authorizePage({})).status, 302);
+  assert.equal(
+    (
+      await authorizePage({
+        redirect_uri: "http://127.0.0.1:55119/oauth/callback",
+      })
+    ).status,
+    302,
+  );
+  const rejected: Record<string, string>[] = [
+    { client_id: "daily-flow-codex" },
+    { client_id: "unregistered" },
+    { redirect_uri: "http://127.0.0.1:57231/callback" },
+    { redirect_uri: "http://example.org:57231/oauth/callback" },
+    { redirect_uri: callback + "/" },
+    { redirect_uri: callback + "?debug=1" },
+    { redirect_uri: callback + "#" },
+    { redirect_uri: "http://127.0.0.1:57231/other/../oauth/callback" },
+  ];
+  for (const patch of rejected) {
+    assert.equal((await authorizePage(patch)).status, 400);
+  }
+  const approval = await f.author("/ai/authorize", {
+    request,
+    scopes: ["progress:read"],
+    approve: true,
+  });
+  assert.equal(approval.status, 201);
+  const destination = new URL(approval.data.redirect);
+  const code = destination.searchParams.get("code");
+  assert.ok(code);
+  assert.equal(destination.searchParams.get("state"), request.state);
+  destination.search = "";
+  assert.equal(destination.href, callback);
+  const exchange = (fields: Record<string, string>) =>
+    fetch(`${f.origin}/oauth/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        code_verifier: verifier,
+        client_id: request.client_id,
+        redirect_uri: callback,
+        resource: request.resource,
+        ...fields,
+      }),
+    });
+  assert.equal((await exchange({ client_id: "daily-flow-codex" })).status, 400);
+  assert.equal(
+    (await exchange({ redirect_uri: "http://127.0.0.1:55119/oauth/callback" }))
+      .status,
+    400,
+  );
+  const token = await exchange({});
+  assert.equal(token.status, 200);
+  assert.equal((await token.json()).scope, "progress:read");
+});
+
 test("成员批准能力后以一次性 PKCE 授权码读取自己的 MCP 身份", async (t) => {
   const f = await fixture(t);
   const discovery = await fetch(

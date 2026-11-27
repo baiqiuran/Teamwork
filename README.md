@@ -139,7 +139,7 @@ PORT=4320 DAILY_DATABASE_PATH=./data/daily-flow.sqlite npm start
 
 在「AI 连接 → 连接 Qoder」复制配置，粘贴到 Qoder CN 的自定义 MCP 连接器，再按提示在日序确认授权。使用本地 Node 包时可选择「改用授权 Key」。见 [Qoder 接入步骤](docs/mcp.md#成员连接-qoder)。
 
-使用 OAuth 时，客户端 ID 为 `daily-flow-codex`，默认登记的 Qoder 回调为 `qoder-cn://oauth/callback`。若已用 `DAILY_CODEX_REDIRECT_URIS` 自定义白名单，请在现有 JSON 数组中追加该完整地址。
+Qoder 桌面端使用客户端 ID `qoder`，通过本机动态端口的 `http://127.0.0.1:<端口>/oauth/callback` 接收授权结果。使用 `qoder-cn://oauth/callback` 的版本也可通过默认配置接入。若用 `DAILY_CODEX_REDIRECT_URIS` 自定义列表，可在其中保留该完整地址以兼容原有深层链接。
 
 ## Codex 接入
 
