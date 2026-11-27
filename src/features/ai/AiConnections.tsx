@@ -43,9 +43,11 @@ export function AiConnections() {
     [connection.id, `replace:${connection.id}`].includes(guide ?? ""),
   );
   const keyGuide =
-    guide === "key" || guide === "qoder" || guide?.startsWith("replace:");
+    guide === "key" || guide === "qoder-key" || guide?.startsWith("replace:");
+  const oauthClient =
+    guide === "qoder" || selected?.name === "Qoder" ? "Qoder" : "Codex";
   function closeGuide() {
-    returnTo.current = guide;
+    returnTo.current = guide === "qoder-key" ? "qoder" : guide;
     setGuide(undefined);
   }
   function changeTab(next: (typeof tabs)[number]["id"]) {
@@ -227,7 +229,8 @@ export function AiConnections() {
               <AiKeyCreate
                 key={guide}
                 qoder={
-                  guide === "qoder" || selected?.client === "daily-flow-qoder"
+                  guide === "qoder-key" ||
+                  selected?.client === "daily-flow-qoder"
                 }
                 reloadConnections={load}
                 connections={connections}
@@ -244,15 +247,36 @@ export function AiConnections() {
                 <button className="secondary" onClick={closeGuide}>
                   返回连接管理
                 </button>
-                <h2>{selected ? "重新授权 Codex" : "连接 Codex"}</h2>
+                <h2>
+                  {selected ? "重新授权" : "连接"} {oauthClient}
+                </h2>
                 <AiConnectionGuide
                   key={guide}
+                  client={oauthClient}
                   scopes={selected?.scopes ?? ["progress:read", "drafts:write"]}
                   reconnect={!!selected}
                 />
-                <p className="field-hint">
-                  若已使用 Node 连接日序，建议只启用一条连接，以免工具重复。
-                </p>
+                {oauthClient === "Qoder" ? (
+                  <>
+                    <p className="field-hint">
+                      {selected
+                        ? "在 Qoder 的连接器中打开 daily_flow，重新发起授权。"
+                        : "在 Qoder CN 的「连接器 → 添加连接器」中选择 JSON，粘贴配置并保存，再按提示完成日序授权。"}
+                    </p>
+                    {!selected && (
+                      <button
+                        className="text-button"
+                        onClick={() => setGuide("qoder-key")}
+                      >
+                        改用授权 Key
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <p className="field-hint">
+                    若已使用 Node 连接日序，建议只启用一条连接，以免工具重复。
+                  </p>
+                )}
               </>
             )}
           </section>
@@ -283,11 +307,7 @@ export function AiConnections() {
                   >
                     <div className="ai-connection-info">
                       <div className="ai-connection-primary">
-                        <h3>
-                          {connection.credentialType === "api-key"
-                            ? connection.name
-                            : "Codex"}
-                        </h3>
+                        <h3>{connection.name ?? "Codex"}</h3>
                         <span className="ai-connection-type">
                           {connection.credentialType === "api-key"
                             ? connection.client === "daily-flow-qoder"

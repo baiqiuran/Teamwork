@@ -2,26 +2,48 @@ import { useState } from "react";
 
 export function AiConnectionGuide({
   scopes,
+  client = "Codex",
   reconnect = false,
 }: {
   scopes: string[];
+  client?: "Codex" | "Qoder";
   reconnect?: boolean;
 }) {
   const name = "daily_flow";
+  const endpoint = `${window.location.origin}/mcp`;
+  const qoder = client === "Qoder";
   const loginCommand = `codex mcp login ${name} --scopes ${scopes.join(",")}`;
-  const initialCommand = reconnect
-    ? loginCommand
-    : [
-        `codex mcp add ${name} --url ${JSON.stringify(`${window.location.origin}/mcp`)} --oauth-client-id daily-flow-codex`,
-        `if ($LASTEXITCODE -eq 0) { ${loginCommand} }`,
-      ].join("\n");
-  const [command, setCommand] = useState(initialCommand);
-  const buttonLabel = reconnect ? "复制授权命令" : "复制连接并授权命令";
+  const initialText = qoder
+    ? JSON.stringify(
+        {
+          mcpServers: {
+            [name]: {
+              type: "streamable-http",
+              url: endpoint,
+              oauth: { enabled: true, clientId: "daily-flow-codex", scopes },
+            },
+          },
+        },
+        null,
+        2,
+      )
+    : reconnect
+      ? loginCommand
+      : [
+          `codex mcp add ${name} --url ${JSON.stringify(endpoint)} --oauth-client-id daily-flow-codex`,
+          `if ($LASTEXITCODE -eq 0) { ${loginCommand} }`,
+        ].join("\n");
+  const [text, setText] = useState(initialText);
+  const buttonLabel = qoder
+    ? "复制连接配置"
+    : reconnect
+      ? "复制授权命令"
+      : "复制连接并授权命令";
   const [copyLabel, setCopyLabel] = useState(buttonLabel);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(command);
+      await navigator.clipboard.writeText(text);
       setCopyLabel("已复制");
     } catch {
       setCopyLabel("复制失败，请手动复制");
@@ -31,23 +53,27 @@ export function AiConnectionGuide({
   return (
     <section
       className="ai-connection-guide"
-      aria-label={reconnect ? "重新授权 Codex" : "连接 Codex 指引"}
+      aria-label={reconnect ? `重新授权 ${client}` : `连接 ${client} 指引`}
     >
       <label>
-        {reconnect ? "授权命令" : "PowerShell 连接并授权命令"}
+        {qoder
+          ? "Qoder 连接配置（JSON）"
+          : reconnect
+            ? "授权命令"
+            : "PowerShell 连接并授权命令"}
         <textarea
-          value={command}
+          value={text}
           onChange={(event) => {
-            setCommand(event.target.value);
+            setText(event.target.value);
             setCopyLabel(buttonLabel);
           }}
-          rows={reconnect ? 3 : 5}
+          rows={qoder ? 7 : reconnect ? 3 : 5}
           spellCheck={false}
         />
       </label>
       <button
         className="primary"
-        disabled={!command.trim()}
+        disabled={!text.trim()}
         onClick={() => void copy()}
       >
         {copyLabel}

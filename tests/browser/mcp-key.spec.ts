@@ -426,6 +426,89 @@ test("检查查询有加载、失败与重试反馈，失败不撤销已创建�
   }
 });
 
+test("Qoder 默认显示可复制的 OAuth 配置，授权与重新连接均显示 Qoder", async ({
+  page,
+}) => {
+  const f = await fixture(page, "qoder-oauth-guide");
+  try {
+    await page.goto(`${f.origin}/ai`);
+    const opener = page.getByRole("button", {
+      name: "连接 Qoder",
+      exact: true,
+    });
+    await opener.click();
+    const guide = page.getByRole("region", { name: "连接 Qoder 指引" });
+    await expect(guide.locator("textarea")).toHaveCount(1);
+    await expect(guide.getByRole("button")).toHaveCount(1);
+    await page.screenshot({
+      path: test.info().outputPath("qoder-oauth-guide.png"),
+    });
+    await expect(
+      page.getByRole("button", { name: "生成授权 Key" }),
+    ).toHaveCount(0);
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: f.origin,
+      });
+    await guide.getByRole("button", { name: "复制连接配置" }).click();
+    await expect(guide.getByRole("button", { name: "已复制" })).toBeVisible();
+    const server = JSON.parse(
+      await page.evaluate(() => navigator.clipboard.readText()),
+    ).mcpServers.daily_flow;
+    expect(server).toEqual({
+      type: "streamable-http",
+      url: f.origin + "/mcp",
+      oauth: {
+        enabled: true,
+        clientId: "daily-flow-codex",
+        scopes: ["progress:read", "drafts:write"],
+      },
+    });
+    await page.getByRole("button", { name: "返回连接管理" }).click();
+    await expect(opener).toBeFocused();
+
+    const request = {
+      client_id: server.oauth.clientId,
+      resource: server.url,
+      redirect_uri: "qoder-cn://oauth/callback",
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: "A".repeat(43),
+      state: "qoder-ui",
+      scope: server.oauth.scopes.join(" "),
+    };
+    await page.goto(
+      `${f.origin}/oauth/authorize?${new URLSearchParams(request)}`,
+    );
+    await expect(
+      page.getByRole("heading", { name: "授权 Qoder" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("查询团队工作进展")).toBeChecked();
+    const approval = await page.request.post(`${f.origin}/api/ai/authorize`, {
+      headers: { Origin: f.origin },
+      data: { request, approve: true, scopes: ["progress:read"] },
+    });
+    expect(approval.status()).toBe(201);
+    await page.goto(`${f.origin}/ai`);
+    const row = page.getByRole("article").filter({
+      has: page.getByRole("heading", { name: "Qoder", exact: true }),
+    });
+    await expect(row.getByText("OAuth", { exact: true })).toBeVisible();
+    await row.getByRole("button", { name: "撤销连接" }).click();
+    await row.getByRole("button", { name: "重新授权" }).click();
+    const reconnect = page.getByRole("region", { name: "重新授权 Qoder" });
+    const config = JSON.parse(
+      await reconnect.getByRole("textbox").inputValue(),
+    );
+    expect(config.mcpServers.daily_flow.oauth.scopes).toEqual([
+      "progress:read",
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
 test("Qoder 分项授权可用生成的 JSON 查询项目，更换与撤销按连接生效", async ({
   page,
 }) => {
@@ -434,6 +517,7 @@ test("Qoder 分项授权可用生成的 JSON 查询项目，更换与撤销按�
   try {
     await page.goto(`${f.origin}/ai`);
     await page.getByRole("button", { name: "连接 Qoder", exact: true }).click();
+    await page.getByRole("button", { name: "改用授权 Key" }).click();
     const panel = page.getByRole("region", {
       name: "Qoder 授权 Key",
       exact: true,

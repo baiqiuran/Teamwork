@@ -24,8 +24,12 @@
 
 ## 成员连接 Qoder
 
+在日序「AI 连接 → 连接 Qoder」点击「复制连接配置」。打开 Qoder CN 的「连接器 → 添加连接器」，选择 JSON 并粘贴保存。在 Qoder 发起授权，核对日序页面上的成员权限并确认。首次连接默认申请查询团队进展和读写本人草稿。返回 Qoder 后，可让它「使用日序列出项目」验证连接。[Qoder 自定义连接器说明](https://docs.qoder.cn/qoder/connectors)
+
+### 通过本地 Node 包连接
+
 1. 在 Qoder 所在电脑上准备 Node.js 22 或更高版本。拿到日序提供的 `daily-flow-mcp-0.1.0.tgz` 后，在本机工具目录执行 `npm install "安装包的绝对路径"`。开发者也可直接使用已安装依赖的应用仓库中的 `packages/mcp-node/bin/daily-flow-mcp.mjs`。
-2. 在日序「AI 连接 → 连接 Qoder」选择能力并生成 Key，用本地编辑器将 Key 保存到仓库外的私有文件。在页面填写服务地址、已安装的 `node_modules/daily-flow-mcp/bin/daily-flow-mcp.mjs` 和密钥文件的绝对路径，复制生成的 JSON。
+2. 在日序「AI 连接 → 连接 Qoder → 改用授权 Key」选择能力并生成 Key，用本地编辑器将 Key 保存到仓库外的私有文件。在页面填写服务地址、已安装的 `node_modules/daily-flow-mcp/bin/daily-flow-mcp.mjs` 和密钥文件的绝对路径，复制生成的 JSON。
 3. 打开 Qoder IDE Settings → MCP → My Servers → Add，将 `daily_flow` 条目加入现有 `mcpServers` 并保存。Qoder CLI 可将同一条目加入用户级 `~/.qoder/settings.json` 的 `mcpServers`。[Qoder IDE 配置说明](https://docs.qoder.com/user-guide/chat/model-context-protocol) · [Qoder CLI 配置说明](https://docs.qoder.com/cli/mcp-reference)
 4. 在 Qoder 对话中要求「使用日序列出项目」，再回日序点击「检查查询结果」。需要调整能力时，在连接管理中选择「更换 Key / 调整能力」，更新密钥文件并重启该 MCP 服务，待新 Key 查询成功后再撤销旧 Key。
 

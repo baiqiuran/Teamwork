@@ -24,18 +24,18 @@ const permissions: Record<string, { label: string; description: string }> = {
     description: "日报链接可展示所选日期内全团队已提交的内容。",
   },
 };
+type AuthorizationDetails = {
+  request: Record<string, string>;
+  scopes: string[];
+  clientName: "Codex" | "Qoder";
+};
 export function AiAuthorization() {
-  const [details, setDetails] = useState<{
-    request: Record<string, string>;
-    scopes: string[];
-  }>();
+  const [details, setDetails] = useState<AuthorizationDetails>();
   const [scopes, setScopes] = useState<string[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    api<{ request: Record<string, string>; scopes: string[] }>(
-      `/ai/authorize${window.location.search}`,
-    )
+    api<AuthorizationDetails>(`/ai/authorize${window.location.search}`)
       .then((value) => {
         setDetails(value);
         setScopes(
@@ -64,9 +64,9 @@ export function AiAuthorization() {
   return (
     <main className="content oauth-consent-page">
       <section className="account-card oauth-consent-card">
-        <h1>授权 Codex</h1>
+        <h1>{details ? `授权 ${details.clientName}` : "成员授权"}</h1>
         <p className="oauth-consent-intro">
-          选择 Codex 可以代表你执行的操作。授权持续到你撤销连接。
+          选择允许客户端代表你执行的操作。授权持续到你撤销连接。
         </p>
         <Message error>{error}</Message>
         {details && (
