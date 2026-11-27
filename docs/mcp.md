@@ -1,4 +1,4 @@
-# Codex 与日序 MCP
+# 日序 MCP 接入
 
 日序保留网页，在同一个 Nest 服务增加 `/mcp` Streamable HTTP 入口。Codex 使用成员授权调用原有应用用例；网页 Cookie 登录、草稿与提交快照、日期窗口及公开范围继续生效。AI 的成功写入会改变同一份业务数据，网页重新读取后可见。双方同时编辑时旧版本被拒绝，不自动覆盖。
 
@@ -21,6 +21,13 @@
 日报条目最多关联一个项目及其任务；临时工作无需关联。未指定已有日报时新建草稿，指定 ID 时通过 add/update/remove 条目操作补充，省略内容保留。附件只返回元数据、保留原引用；删除有附件的条目、上传下载和增删附件仍在网页完成。项目维护和邀请也在网页完成。
 
 提交更新已有公开页；独立任务状态更新会改变已有公开任务模块的当前状态，历史日报状态快照不变。分享必须明确类型、对象、有效日期和模块；日报分享覆盖日期内全团队完整提交，不能限定成单成员。首版无服务端定时任务。
+
+## 成员连接 Qoder
+
+1. 在 Qoder 所在电脑上准备 Node.js 22 或更高版本。拿到日序提供的 `daily-flow-mcp-0.1.0.tgz` 后，在本机工具目录执行 `npm install "安装包的绝对路径"`。开发者也可直接使用已安装依赖的应用仓库中的 `packages/mcp-node/bin/daily-flow-mcp.mjs`。
+2. 在日序「AI 连接 → 连接 Qoder」选择能力并生成 Key，用本地编辑器将 Key 保存到仓库外的私有文件。在页面填写服务地址、已安装的 `node_modules/daily-flow-mcp/bin/daily-flow-mcp.mjs` 和密钥文件的绝对路径，复制生成的 JSON。
+3. 打开 Qoder IDE Settings → MCP → My Servers → Add，将 `daily_flow` 条目加入现有 `mcpServers` 并保存。Qoder CLI 可将同一条目加入用户级 `~/.qoder/settings.json` 的 `mcpServers`。[Qoder IDE 配置说明](https://docs.qoder.com/user-guide/chat/model-context-protocol) · [Qoder CLI 配置说明](https://docs.qoder.com/cli/mcp-reference)
+4. 在 Qoder 对话中要求「使用日序列出项目」，再回日序点击「检查查询结果」。需要调整能力时，在连接管理中选择「更换 Key / 调整能力」，更新密钥文件并重启该 MCP 服务，待新 Key 查询成功后再撤销旧 Key。
 
 ## 成员连接 Codex
 

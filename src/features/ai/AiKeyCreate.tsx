@@ -18,6 +18,7 @@ const advancedDescriptions: Record<string, string> = {
 };
 
 export function AiKeyCreate({
+  qoder = false,
   reloadConnections,
   connections,
   replacement,
@@ -26,6 +27,7 @@ export function AiKeyCreate({
   revoking = false,
   onClose,
 }: {
+  qoder?: boolean;
   reloadConnections: () => Promise<unknown>;
   connections: Array<{
     id: string;
@@ -47,10 +49,14 @@ export function AiKeyCreate({
   };
   onRevokeOld?: (id: string) => Promise<unknown>;
 }) {
+  const clientName = qoder ? "Qoder" : "Codex";
+  const keyType = qoder ? "Qoder" : "Node";
   const [name, setName] = useState(
     replacement
       ? `${replacement.name ?? "Node 连接"}（新）`
-      : "我的 Node 客户端",
+      : qoder
+        ? "我的 Qoder"
+        : "我的 Node 客户端",
   );
   const [scopes, setScopes] = useState<string[]>([
     ...(replacement
@@ -100,20 +106,45 @@ export function AiKeyCreate({
   const inactiveMessage = revoked
     ? "这个 Key 已撤销。请返回连接管理重新创建连接；旧 Key 不会自动撤销。"
     : "连接不存在。请返回连接管理重新创建连接；旧 Key 不会自动撤销。";
-  const configuration = [
-    "[mcp_servers.daily_flow_node]",
-    'command = "cmd"',
-    `args = ${JSON.stringify(["/c", "npx", "--yes", `--package=${packagePath.trim().replaceAll("\\", "/")}`, "daily-flow-mcp"])}`,
-    "",
-    "[mcp_servers.daily_flow_node.env]",
-    `DAILY_FLOW_URL = ${JSON.stringify(targetUrl)}`,
-    `DAILY_FLOW_API_KEY_FILE = ${JSON.stringify(normalizedKeyFilePath)}`,
-  ].join("\n");
+  const packageFile = packagePath.trim().replaceAll("\\", "/");
+  const pathError =
+    qoder && !/^(?:[a-z]:\/|\/)(?:.*\/)?daily-flow-mcp\.mjs$/i.test(packageFile)
+      ? "请填写 daily-flow-mcp.mjs 的绝对路径。"
+      : !packageFile
+        ? "请先填写本地包路径。"
+        : "";
+  const configuration = qoder
+    ? JSON.stringify(
+        {
+          mcpServers: {
+            daily_flow: {
+              command: "node",
+              args: [packageFile],
+              env: {
+                DAILY_FLOW_URL: targetUrl,
+                DAILY_FLOW_API_KEY_FILE: normalizedKeyFilePath,
+              },
+            },
+          },
+        },
+        null,
+        2,
+      )
+    : [
+        "[mcp_servers.daily_flow_node]",
+        'command = "cmd"',
+        `args = ${JSON.stringify(["/c", "npx", "--yes", `--package=${packageFile}`, "daily-flow-mcp"])}`,
+        "",
+        "[mcp_servers.daily_flow_node.env]",
+        `DAILY_FLOW_URL = ${JSON.stringify(targetUrl)}`,
+        `DAILY_FLOW_API_KEY_FILE = ${JSON.stringify(normalizedKeyFilePath)}`,
+      ].join("\n");
   async function create() {
     setBusy(true);
     setError("");
     try {
       const result = await api<{ key: string; id: string }>("/ai/keys", {
+        clientId: qoder ? "daily-flow-qoder" : "daily-flow-node",
         name,
         scopes,
       });
@@ -190,18 +221,24 @@ export function AiKeyCreate({
   return (
     <section
       className="ai-connection-guide ai-key-setup"
-      aria-label={replacement ? "更换 Node 授权 Key" : "Node 授权 Key"}
+      aria-label={`${replacement ? "更换 " : ""}${keyType} 授权 Key`}
     >
       {onClose && (
         <button className="secondary" onClick={onClose}>
           返回连接管理
         </button>
       )}
-      <h2>{keyId ? (current?.name ?? name) : "通过 Node 连接"}</h2>
+      <h2>
+        {keyId
+          ? (current?.name ?? name)
+          : qoder
+            ? "连接 Qoder"
+            : "通过 Node 连接"}
+      </h2>
       {(current || missing) && (
         <div className="ai-connection-info">
           <div className="ai-connection-primary">
-            <span className="ai-connection-type">Node · 授权 Key</span>
+            <span className="ai-connection-type">{keyType} · 授权 Key</span>
             <span className="ai-connection-status" data-status={status}>
               {status}
             </span>
@@ -308,7 +345,9 @@ export function AiKeyCreate({
             aria-labelledby="ai-client-configuration"
           >
             <h3 id="ai-client-configuration">客户端配置</h3>
-            <p>下面的 Codex 配置只包含文件路径，不包含密钥正文。</p>
+            <p>
+              下面的 {clientName} 配置包含服务地址和文件路径，不包含密钥正文。
+            </p>
             <label>
               服务地址
               <input
@@ -320,8 +359,9 @@ export function AiKeyCreate({
               />
             </label>
             <p className="field-hint">
-              填写 Codex 所在电脑能访问的日序地址或 /mcp 地址。Codex 启动本地
-              Node 包，通过 <code>DAILY_FLOW_URL</code> 连接此地址。
+              填写 {clientName} 所在电脑能访问的日序地址或 /mcp 地址。
+              {clientName} 启动本地 Node 包，通过 <code>DAILY_FLOW_URL</code>{" "}
+              连接此地址。
             </p>
             {targetUrl === null && (
               <p className="field-hint" role="alert">
@@ -337,11 +377,15 @@ export function AiKeyCreate({
             )}
             <div className="ai-setup-fields">
               <label>
-                本地包路径
+                {qoder ? "Node 入口文件路径" : "本地包路径"}
                 <input
                   value={packagePath}
                   onChange={(event) => setPackagePath(event.target.value)}
-                  placeholder="C:/tools/daily-flow-mcp-0.1.0.tgz"
+                  placeholder={
+                    qoder
+                      ? "C:/tools/node_modules/daily-flow-mcp/bin/daily-flow-mcp.mjs"
+                      : "C:/tools/daily-flow-mcp-0.1.0.tgz"
+                  }
                   spellCheck={false}
                 />
               </label>
@@ -366,33 +410,53 @@ export function AiKeyCreate({
                 请填写密钥文件的绝对路径。
               </p>
             )}
-            <p>
-              在 Windows 的 Codex 用户级配置{" "}
-              <code>%USERPROFILE%\.codex\config.toml</code>
-              {replacement
-                ? " 中用下面的片段替换原 daily_flow_node 配置，避免保留两个同名区块；然后重启 Codex。"
-                : " 末尾粘贴下面的片段，再重启 Codex。"}
-            </p>
+            {qoder ? (
+              <p>
+                打开 Qoder IDE Settings → MCP → My Servers → Add，将下方的
+                daily_flow 条目合并到 mcpServers，保存后启用连接。
+              </p>
+            ) : (
+              <p>
+                在 Windows 的 Codex 用户级配置{" "}
+                <code>%USERPROFILE%\.codex\config.toml</code>
+                {replacement
+                  ? " 中用下面的片段替换原 daily_flow_node 配置，避免保留两个同名区块；然后重启 Codex。"
+                  : " 末尾粘贴下面的片段，再重启 Codex。"}
+              </p>
+            )}
             <p className="ai-setup-hint">
               请移除原配置中的
               DAILY_FLOW_API_KEY，并确认启动环境中也未同时设置它；两个密钥来源同时存在时会拒绝启动。
             </p>
             <details>
               <summary>获取 Node 包与密钥来源说明</summary>
-              <p>
-                从管理员处获取支持密钥文件引用的新版{" "}
-                <code>daily-flow-mcp-0.1.0.tgz</code>
-                ，放在本机并填写绝对路径。首次启动可能需要联网获取依赖。仍支持环境变量来源，但与文件来源只能选一个。保留原
-                Key 不会影响授权；若曾发到聊天或日志中，请换新 Key。
-              </p>
+              {qoder ? (
+                <p>
+                  在运行 Qoder 的电脑上安装 Node.js 22
+                  或更高版本。在本地工具目录运行{" "}
+                  <code>npm install "日序管理员提供的 tgz 文件绝对路径"</code>
+                  ，再填写该目录下{" "}
+                  <code>
+                    node_modules/daily-flow-mcp/bin/daily-flow-mcp.mjs
+                  </code>{" "}
+                  的绝对路径。
+                </p>
+              ) : (
+                <p>
+                  从管理员处获取支持密钥文件引用的新版{" "}
+                  <code>daily-flow-mcp-0.1.0.tgz</code>
+                  ，放在本机并填写绝对路径。首次启动可能需要联网获取依赖。仍支持环境变量来源，但与文件来源只能选一个。保留原
+                  Key 不会影响授权；若曾发到聊天或日志中，请换新 Key。
+                </p>
+              )}
             </details>
-            <label htmlFor="node-mcp-configuration">Codex 配置</label>
+            <label htmlFor="node-mcp-configuration">{clientName} 配置</label>
             <textarea
               id="node-mcp-configuration"
               readOnly
               value={
-                !packagePath.trim()
-                  ? "请先填写本地包路径。"
+                pathError
+                  ? pathError
                   : targetUrl === null
                     ? "请先填写有效的服务地址。"
                     : !validKeyFilePath
@@ -404,12 +468,10 @@ export function AiKeyCreate({
             />
             <button
               className="primary"
-              disabled={
-                !packagePath.trim() || targetUrl === null || !validKeyFilePath
-              }
-              onClick={() => void copy(configuration, "Codex 配置")}
+              disabled={!!pathError || targetUrl === null || !validKeyFilePath}
+              onClick={() => void copy(configuration, `${clientName} 配置`)}
             >
-              复制 Codex 配置
+              复制 {clientName} 配置
             </button>
             <Message error={configurationError}>
               {configurationFeedback}
@@ -421,8 +483,15 @@ export function AiKeyCreate({
           >
             <h3 id="ai-check-connection">连接检查</h3>
             <p>
-              在 Codex 输入 <code>/mcp</code> 确认连接，再请 Codex
-              使用日序工具列出项目。这是只读测试，不会修改工作数据。
+              {qoder ? (
+                "在 Qoder 的 Agent 对话中，请它使用日序工具列出项目。"
+              ) : (
+                <>
+                  在 Codex 输入 <code>/mcp</code> 确认连接，再请 Codex
+                  使用日序工具列出项目。
+                </>
+              )}
+              这是只读测试，不会修改工作数据。
             </p>
             <p>
               {inactive
@@ -449,7 +518,7 @@ export function AiKeyCreate({
                     ? `检查完成：${inactiveMessage}`
                     : connected
                       ? "检查完成：已检测到成功查询。"
-                      : "检查完成：尚未检测到成功查询，请让 Codex 列出项目后重试。"}
+                      : `检查完成：尚未检测到成功查询，请让 ${clientName} 列出项目后重试。`}
               </p>
             )}
             <Message error>{checkError}</Message>
@@ -458,7 +527,8 @@ export function AiKeyCreate({
                 <summary>仍待测试？检查配置与网络</summary>
                 <p>
                   请确认 Node 包支持文件引用、已重启
-                  Codex、服务地址和网络可达，并自行核对文件路径与权限，确保使用本次生成的
+                  {clientName}
+                  、服务地址和网络可达，并自行核对文件路径与权限，确保使用本次生成的
                   Key。不要向模型发送文件内容或环境变量值。修正配置后可再次列出项目，现有
                   Key 仍可使用。
                 </p>
@@ -482,9 +552,12 @@ export function AiKeyCreate({
               ) : (
                 <p>旧 Key 已撤销，新 Key 可继续使用。</p>
               ))}
-            <p>
-              若已使用 Codex OAuth 连接日序，建议只启用一条连接，以免工具重复。
-            </p>
+            {!qoder && (
+              <p>
+                若已使用 Codex OAuth
+                连接日序，建议只启用一条连接，以免工具重复。
+              </p>
+            )}
             {onRevoke && !inactive && (
               <button
                 className="text-button danger"

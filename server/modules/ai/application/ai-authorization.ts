@@ -157,14 +157,14 @@ export class AiAuthorization {
     }));
   }
   createKey(memberId: string, input: unknown, resource: string) {
-    const { name, scopes } = createApiKeyInput.parse(input);
+    const { clientId, name, scopes } = createApiKeyInput.parse(input);
     return this.runtime.transaction(() => {
       if (!this.members.member(memberId))
         throw new AuthorizationError("access_denied", "成员不可用。", 403);
       const grant: AiGrant = {
         id: this.runtime.id(),
         memberId,
-        clientId: "daily-flow-node",
+        clientId,
         resource,
         scopes: [...new Set(scopes)],
         name,

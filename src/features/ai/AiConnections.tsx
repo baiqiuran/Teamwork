@@ -42,7 +42,8 @@ export function AiConnections() {
   const selected = connections.find((connection) =>
     [connection.id, `replace:${connection.id}`].includes(guide ?? ""),
   );
-  const keyGuide = guide === "key" || guide?.startsWith("replace:");
+  const keyGuide =
+    guide === "key" || guide === "qoder" || guide?.startsWith("replace:");
   function closeGuide() {
     returnTo.current = guide;
     setGuide(undefined);
@@ -174,6 +175,13 @@ export function AiConnections() {
               连接 Codex
             </button>
             <button
+              id="ai-open-qoder"
+              className="secondary"
+              onClick={() => setGuide("qoder")}
+            >
+              连接 Qoder
+            </button>
+            <button
               id="ai-open-key"
               className="secondary"
               onClick={() => setGuide("key")}
@@ -218,6 +226,9 @@ export function AiConnections() {
             {keyGuide ? (
               <AiKeyCreate
                 key={guide}
+                qoder={
+                  guide === "qoder" || selected?.client === "daily-flow-qoder"
+                }
                 reloadConnections={load}
                 connections={connections}
                 replacement={
@@ -279,7 +290,9 @@ export function AiConnections() {
                         </h3>
                         <span className="ai-connection-type">
                           {connection.credentialType === "api-key"
-                            ? "Node · 授权 Key"
+                            ? connection.client === "daily-flow-qoder"
+                              ? "Qoder · 授权 Key"
+                              : "Node · 授权 Key"
                             : "OAuth"}
                         </span>
                         <span
@@ -319,7 +332,13 @@ export function AiConnections() {
                       {connection.credentialType === "api-key" &&
                         connection.revokedAt === null &&
                         connection.lastReadSucceededAt === null && (
-                          <p>请让 Codex 列出项目，再刷新连接。</p>
+                          <p>
+                            请让
+                            {connection.client === "daily-flow-qoder"
+                              ? " Qoder "
+                              : " Codex "}
+                            列出项目，再刷新连接。
+                          </p>
                         )}
                     </div>
                     <div className="ai-connection-row-actions">

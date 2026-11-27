@@ -426,6 +426,86 @@ test("检查查询有加载、失败与重试反馈，失败不撤销已创建�
   }
 });
 
+test("Qoder 分项授权可用生成的 JSON 查询项目，更换与撤销按连接生效", async ({
+  page,
+}) => {
+  const f = await fixture(page, "qoder-key");
+  const client = new Client({ name: "qoder-config-fixture", version: "1" });
+  try {
+    await page.goto(`${f.origin}/ai`);
+    await page.getByRole("button", { name: "连接 Qoder", exact: true }).click();
+    const panel = page.getByRole("region", {
+      name: "Qoder 授权 Key",
+      exact: true,
+    });
+    await panel.getByLabel("读写本人日报草稿").uncheck();
+    const response = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api/ai/keys" &&
+        r.request().method() === "POST",
+    );
+    await panel.getByRole("button", { name: "生成授权 Key" }).click();
+    const { key } = await (await response).json();
+    const keyPath = join(f.directory, "测试 key.txt");
+    await writeFile(keyPath, key, { mode: 0o600 });
+    await panel.getByLabel("密钥文件路径", { exact: true }).fill(keyPath);
+    const copyButton = panel.getByRole("button", { name: "复制 Qoder 配置" });
+    await expect(copyButton).toBeDisabled();
+    await panel
+      .getByLabel("Node 入口文件路径")
+      .fill(join(process.cwd(), "packages/mcp-node/bin/daily-flow-mcp.mjs"));
+    await expect(copyButton).toBeEnabled();
+    const json = await panel
+      .getByLabel("Qoder 配置", { exact: true })
+      .inputValue();
+    expect(json).not.toContain(key);
+    const server = JSON.parse(json).mcpServers.daily_flow;
+    expect(server.env).toEqual({
+      DAILY_FLOW_URL: `${f.origin}/mcp`,
+      DAILY_FLOW_API_KEY_FILE: keyPath.replaceAll("\\", "/"),
+    });
+    await client.connect(
+      new StdioClientTransport({ ...server, stderr: "pipe" }),
+    );
+    const tools = (await client.listTools()).tools.map((tool) => tool.name);
+    expect(tools).toContain("list_projects");
+    expect(tools).not.toContain("create_draft");
+    expect(
+      (await client.callTool({ name: "list_projects", arguments: {} })).isError,
+    ).not.toBe(true);
+    await panel.getByRole("button", { name: "检查查询结果" }).click();
+    await expect(panel.getByText("已连接", { exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "返回连接管理" }).click();
+    await page.reload();
+    const row = page
+      .getByRole("article")
+      .filter({ hasText: "Qoder · 授权 Key" });
+    await row.getByRole("button", { name: "更换 Key / 调整能力" }).click();
+    const replace = page.getByRole("region", { name: "更换 Qoder 授权 Key" });
+    await expect(replace.getByLabel("读写本人日报草稿")).not.toBeChecked();
+    await replace.getByLabel("读写本人日报草稿").check();
+    await replace.getByRole("button", { name: "生成授权 Key" }).click();
+    await expect(
+      replace.getByLabel("Qoder 配置", { exact: true }),
+    ).toBeVisible();
+    await replace.getByRole("button", { name: "返回连接管理" }).click();
+    const original = row.filter({
+      has: page.getByRole("heading", { name: "我的 Qoder", exact: true }),
+    });
+    const updated = row.filter({
+      has: page.getByRole("heading", { name: "我的 Qoder（新）", exact: true }),
+    });
+    await expect(updated.getByText(/读写本人日报草稿/)).toBeVisible();
+    await original.getByRole("button", { name: "撤销连接" }).click();
+    await expect(original.getByText("已撤销", { exact: true })).toBeVisible();
+    await expect(updated.getByText("待测试", { exact: true })).toBeVisible();
+    await expect(client.listTools()).rejects.toThrow();
+  } finally {
+    await client.close();
+    await f.close();
+  }
+});
+
 test("网页创建 Key 只显示一次、配置仅引用文件并可撤销", async ({ page }) => {
   const consoleErrors: string[] = [];
   page.on("pageerror", (error) => consoleErrors.push(error.message));

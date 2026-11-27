@@ -43,6 +43,9 @@ export interface AiGrant {
 }
 export const createApiKeyInput = z
   .object({
+    clientId: z
+      .enum(["daily-flow-node", "daily-flow-qoder"])
+      .default("daily-flow-node"),
     name: z.string().trim().min(1).max(80),
     scopes: z.array(z.enum(capabilities)).min(1).max(5),
   })
