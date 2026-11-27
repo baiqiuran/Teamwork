@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const qoderOAuthCallback = "qoder-cn://oauth/callback";
+
 export const capabilities = [
   "progress:read",
   "drafts:write",
@@ -10,7 +12,8 @@ export const capabilities = [
 export type Capability = (typeof capabilities)[number];
 export const authorizationRequest = z.object({
   client_id: z.literal("daily-flow-codex"),
-  redirect_uri: z.string().url(),
+  // Preserve the registered spelling for native callbacks and code exchange.
+  redirect_uri: z.string().refine((uri) => URL.canParse(uri)),
   resource: z.union([
     z.string().url(),
     z
@@ -75,17 +78,26 @@ export class AuthorizationError extends Error {
     super(message);
   }
 }
-export function validateAuthorization(
-  input: unknown,
-  resource: string,
+export function isLoopbackCallback(url: URL) {
+  return (
+    url.protocol === "http:" &&
+    ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) &&
+    !url.search &&
+    !url.hash &&
+    !url.username &&
+    !url.password &&
+    !url.pathname.includes("*")
+  );
+}
+
+function isRegisteredCallback(
+  uri: string,
   registeredRedirects: readonly string[],
 ) {
-  const parsed = authorizationRequest.safeParse(input);
-  if (!parsed.success)
-    throw new AuthorizationError("invalid_request", "授权请求不合法。");
-  const value = parsed.data,
-    redirect = new URL(value.redirect_uri);
-  const registered = registeredRedirects.some((value) => {
+  if (uri === qoderOAuthCallback) return registeredRedirects.includes(uri);
+  const redirect = new URL(uri);
+  if (!isLoopbackCallback(redirect)) return false;
+  return registeredRedirects.some((value) => {
     const allowed = new URL(value);
     return (
       redirect.protocol === allowed.protocol &&
@@ -94,15 +106,18 @@ export function validateAuthorization(
       (allowed.port === "" || redirect.port === allowed.port)
     );
   });
-  if (
-    redirect.protocol !== "http:" ||
-    !["127.0.0.1", "localhost", "[::1]"].includes(redirect.hostname) ||
-    !registered ||
-    redirect.search ||
-    redirect.hash ||
-    redirect.username ||
-    redirect.password
-  )
+}
+
+export function validateAuthorization(
+  input: unknown,
+  resource: string,
+  registeredRedirects: readonly string[],
+) {
+  const parsed = authorizationRequest.safeParse(input);
+  if (!parsed.success)
+    throw new AuthorizationError("invalid_request", "授权请求不合法。");
+  const value = parsed.data;
+  if (!isRegisteredCallback(value.redirect_uri, registeredRedirects))
     throw new AuthorizationError("invalid_request", "回调地址未登记。");
   if (value.resource !== resource)
     throw new AuthorizationError("invalid_target", "目标资源不匹配。");

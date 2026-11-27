@@ -66,6 +66,64 @@ test("公网 MCP 自动补登 Codex 按服务地址生成的本机回调", async
   assert.match(response.location ?? "", /^\/ai\/authorize\?/);
 });
 
+test("daily-flow-codex 接受完整的 Qoder 回调，换取凭证时须使用同一地址", async (t) => {
+  const f = await fixture(t);
+  const callback = "qoder-cn://oauth/callback";
+  const verifier = "q".repeat(43);
+  const request = {
+    client_id: "daily-flow-codex",
+    redirect_uri: callback,
+    resource: `${f.origin}/mcp`,
+    response_type: "code",
+    code_challenge_method: "S256",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    scope: "progress:read",
+    state: "qoder-state",
+  };
+  for (const uri of [
+    callback,
+    callback + "/",
+    callback + "?a=1",
+    callback + "#fragment",
+    "qoder-cn://oauth:1234/callback",
+    "qoder-cn://other/callback",
+    "qoder-cn://oauth/next/../callback",
+    ` ${callback} `,
+  ]) {
+    const query = new URLSearchParams({ ...request, redirect_uri: uri });
+    const response = await fetch(`${f.origin}/oauth/authorize?${query}`, {
+      redirect: "manual",
+    });
+    assert.equal(response.status, uri === callback ? 302 : 400, uri);
+  }
+  const approved = await f.author("/ai/authorize", {
+    request,
+    scopes: ["progress:read"],
+    approve: true,
+  });
+  assert.equal(approved.status, 201);
+  const destination = new URL(approved.data.redirect);
+  assert.equal(destination.searchParams.get("state"), request.state);
+  const code = destination.searchParams.get("code");
+  assert.ok(code);
+  destination.search = "";
+  assert.equal(destination.href, callback);
+  const exchange = (redirect_uri: string) =>
+    fetch(`${f.origin}/oauth/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: request.client_id,
+        resource: request.resource,
+        code,
+        code_verifier: verifier,
+        redirect_uri,
+      }),
+    });
+  assert.equal((await exchange("http://127.0.0.1/callback")).status, 400);
+  assert.equal((await exchange(callback)).status, 200);
+});
+
 test("成员批准能力后以一次性 PKCE 授权码读取自己的 MCP 身份", async (t) => {
   const f = await fixture(t);
   const discovery = await fetch(

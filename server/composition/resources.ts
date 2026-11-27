@@ -12,6 +12,10 @@ import {
 } from "../modules/attachments/infrastructure/files.ts";
 import * as security from "../infrastructure/security.ts";
 import { aiAuthorizationRepository } from "../modules/ai/infrastructure/sqlite/ai-authorization-repository.ts";
+import {
+  isLoopbackCallback,
+  qoderOAuthCallback,
+} from "../modules/ai/domain/ai-authorization.ts";
 import { aiOperationRepository } from "../modules/ai/infrastructure/sqlite/ai-operation-repository.ts";
 import type { Runtime, Security } from "../shared/application/ports.ts";
 import type { MembershipRepository } from "../modules/membership/application/ports.ts";
@@ -68,6 +72,7 @@ export interface Resources {
 export function createResources(options: AppOptions): Resources {
   const configuredRedirects = options.codexRedirectUris ?? [
     "http://127.0.0.1/callback",
+    qoderOAuthCallback,
   ];
   if (!configuredRedirects.length)
     throw new Error("至少登记一个 Codex 回调地址。");
@@ -86,17 +91,10 @@ export function createResources(options: AppOptions): Resources {
     ]),
   ];
   for (const value of redirects) {
-    const url = new URL(value);
-    if (
-      url.protocol !== "http:" ||
-      !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
-      url.search ||
-      url.hash ||
-      url.username ||
-      url.password ||
-      url.pathname.includes("*")
-    )
-      throw new Error("Codex 回调须为明确的本机 HTTP 地址，不允许通配符。");
+    if (value !== qoderOAuthCallback && !isLoopbackCallback(new URL(value)))
+      throw new Error(
+        `Codex 回调须为明确的本机 HTTP 地址或 ${qoderOAuthCallback}。`,
+      );
   }
   const database = openDatabase(options.databasePath);
   let closed = false;

@@ -111,7 +111,7 @@ PowerShell 中转发参数时使用 `npm.cmd run status -- --port 4312` 或 `npm
 | `PORT`                                             | `4310`                          | HTTP 端口，必须是 1–65535 的整数                             |
 | `DAILY_DATABASE_PATH`                              | `data/daily-flow.sqlite`        | 数据库路径；相对路径以启动时的工作目录为基准，父目录自动创建 |
 | `DAILY_PUBLIC_URL`                                 | 空，本机模式                    | 可信 HTTPS 源地址，启用同机反向代理模式                      |
-| `DAILY_CODEX_REDIRECT_URIS`                        | `["http://127.0.0.1/callback"]` | 额外的精确回调；公网模式会自动补登当前 Codex 回调            |
+| `DAILY_CODEX_REDIRECT_URIS`                        | `["http://127.0.0.1/callback","qoder-cn://oauth/callback"]` | 覆盖默认回调列表。公网模式自动补登当前 Codex 回调 |
 | `DAILY_MCP_MEMBER_LIMIT` / `DAILY_MCP_GRANT_LIMIT` | `240` / `120`                   | 每分钟每成员 / 每连接请求上限                                |
 | `DAILY_MCP_MAX_BODY_BYTES`                         | `16777216`                      | MCP 请求上限，允许 4–16 MiB                                  |
 
@@ -138,6 +138,8 @@ PORT=4320 DAILY_DATABASE_PATH=./data/daily-flow.sqlite npm start
 ## Qoder 接入
 
 使用 Qoder 时，在「AI 连接 → 连接 Qoder」生成成员授权 Key 和 MCP JSON 配置。见 [Qoder 接入步骤](docs/mcp.md#成员连接-qoder)。
+
+使用 OAuth 时，客户端 ID 为 `daily-flow-codex`，默认登记的 Qoder 回调为 `qoder-cn://oauth/callback`。若已用 `DAILY_CODEX_REDIRECT_URIS` 自定义白名单，请在现有 JSON 数组中追加该完整地址。
 
 ## Codex 接入
 
