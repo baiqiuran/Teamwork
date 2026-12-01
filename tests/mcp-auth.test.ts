@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixture } from "./support.ts";
+import { mcpClient } from "./mcp-support.ts";
 import { createApp } from "./application.ts";
 import {
   Client,
@@ -124,7 +125,7 @@ test("daily-flow-codex 接受完整的 Qoder 回调，换取凭证时须使用�
   assert.equal((await exchange(callback)).status, 200);
 });
 
-test("Qoder 桌面端使用自己的客户端 ID 和本机动态端口完成授权", async (t) => {
+test("Qoder 桌面端通过本机回调授权，换取令牌可省略已绑定的资源", async (t) => {
   const f = await fixture(t);
   const verifier = "v".repeat(43);
   const callback = "http://127.0.0.1:57231/oauth/callback";
@@ -186,7 +187,6 @@ test("Qoder 桌面端使用自己的客户端 ID 和本机动态端口完成授�
         code_verifier: verifier,
         client_id: request.client_id,
         redirect_uri: callback,
-        resource: request.resource,
         ...fields,
       }),
     });
@@ -196,9 +196,24 @@ test("Qoder 桌面端使用自己的客户端 ID 和本机动态端口完成授�
       .status,
     400,
   );
-  const token = await exchange({});
-  assert.equal(token.status, 200);
-  assert.equal((await token.json()).scope, "progress:read");
+  for (const resource of ["", `${f.origin}/other`]) {
+    const response = await exchange({ resource });
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, "invalid_grant");
+  }
+  const response = await exchange({});
+  assert.equal(response.status, 200);
+  const token = await response.json();
+  assert.equal(token.scope, "progress:read");
+  const client = await mcpClient(f.origin, token.access_token);
+  try {
+    const result = await client.callTool({ name: "get_context", arguments: {} });
+    assert.equal(result.isError, undefined);
+    assert.ok(result.structuredContent);
+  } finally {
+    await client.close();
+  }
+  assert.equal((await exchange({})).status, 400);
 });
 
 test("成员批准能力后以一次性 PKCE 授权码读取自己的 MCP 身份", async (t) => {

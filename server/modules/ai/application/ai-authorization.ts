@@ -86,7 +86,7 @@ export class AiAuthorization {
     code_verifier: string;
     client_id: string;
     redirect_uri: string;
-    resource: string;
+    resource?: string;
   }) {
     return this.runtime.transaction(() => {
       const code = this.repo.code(this.security.digest(input.code));
@@ -98,7 +98,7 @@ export class AiAuthorization {
         code.expiresAt <= this.runtime.now() ||
         input.client_id !== grant.clientId ||
         input.redirect_uri !== code.redirectUri ||
-        input.resource !== grant.resource ||
+        (input.resource !== undefined && input.resource !== grant.resource) ||
         !/^[A-Za-z0-9._~-]{43,128}$/.test(input.code_verifier) ||
         this.security.challenge(input.code_verifier) !== code.challenge ||
         !this.members.member(grant.memberId)

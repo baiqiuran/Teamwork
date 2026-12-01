@@ -53,7 +53,7 @@ const codeInput = z.object({
   code_verifier: z.string().max(128),
   client_id: z.string().max(200),
   redirect_uri: z.string().max(2048),
-  resource: z.string().max(2048),
+  resource: z.string().max(2048).optional(),
 });
 const tokenInput = z.discriminatedUnion("grant_type", [
   codeInput,
