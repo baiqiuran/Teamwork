@@ -2,6 +2,7 @@ import {
   AuthorizationError,
   validateAuthorization,
   parseAuthorizationRequest,
+  oauthClientNames,
   qoderOAuthCallback,
   type Capability,
   type AiGrant,
@@ -27,10 +28,9 @@ export class AiAuthorization {
       this.repo.registeredRedirects(request.client_id),
     );
     const clientName =
-      request.client_id === "qoder" ||
       request.redirect_uri === qoderOAuthCallback
         ? "Qoder"
-        : "Codex";
+        : oauthClientNames[request.client_id];
     return { ...validated, clientName };
   }
   authorize(
@@ -66,7 +66,7 @@ export class AiAuthorization {
         revokedAt: null,
         deletedAt: null,
         credentialType: "oauth" as const,
-        name: validated.clientName === "Qoder" ? "Qoder" : null,
+        name: validated.clientName === "Codex" ? null : validated.clientName,
       };
       this.repo.saveGrant(grant);
       const code = this.security.secret();

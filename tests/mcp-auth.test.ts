@@ -216,6 +216,40 @@ test("Qoder 桌面端通过本机回调授权，换取令牌可省略已绑定�
   assert.equal((await exchange({})).status, 400);
 });
 
+test("Antigravity 的 HTTPS 回调只接受本客户端登记的完整地址", async (t) => {
+  const f = await fixture(t);
+  const clientId = "daily-flow-antigravity";
+  const callback = "https://antigravity.google/oauth-callback";
+  const authorizePage = (client_id: string, redirect_uri: string) => {
+    const query = new URLSearchParams({
+      client_id,
+      redirect_uri,
+      resource: `${f.origin}/mcp`,
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: "A".repeat(43),
+      state: "antigravity-test",
+    });
+    return fetch(`${f.origin}/oauth/authorize?${query}`, {
+      redirect: "manual",
+    });
+  };
+  assert.equal((await authorizePage(clientId, callback)).status, 302);
+  for (const uri of [
+    callback + "/",
+    callback + "?next=1",
+    callback + "#fragment",
+    "https://example.test/oauth-callback",
+    "http://127.0.0.1:57231/oauth/callback",
+    "qoder-cn://oauth/callback",
+  ]) {
+    assert.equal((await authorizePage(clientId, uri)).status, 400, uri);
+  }
+  for (const other of ["qoder", "daily-flow-codex"]) {
+    assert.equal((await authorizePage(other, callback)).status, 400, other);
+  }
+});
+
 test("成员批准能力后以一次性 PKCE 授权码读取自己的 MCP 身份", async (t) => {
   const f = await fixture(t);
   const discovery = await fetch(

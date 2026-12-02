@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { AiAuthorizationRepository } from "../../application/ports.ts";
 import {
+  antigravityOAuthCallback,
+  oauthClientNames,
   qoderOAuthCallback,
   type Capability,
 } from "../../domain/ai-authorization.ts";
@@ -11,11 +13,20 @@ export function aiAuthorizationRepository(
   const register = db.prepare(
     "INSERT INTO ai_clients (id,name,redirect_uris) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET redirect_uris=excluded.redirect_uris",
   );
-  register.run("daily-flow-codex", "Codex", JSON.stringify(redirects));
+  register.run(
+    "daily-flow-codex",
+    oauthClientNames["daily-flow-codex"],
+    JSON.stringify(redirects),
+  );
   const qoderRedirects = ["http://127.0.0.1/oauth/callback"];
   if (redirects.includes(qoderOAuthCallback))
     qoderRedirects.push(qoderOAuthCallback);
-  register.run("qoder", "Qoder", JSON.stringify(qoderRedirects));
+  register.run("qoder", oauthClientNames.qoder, JSON.stringify(qoderRedirects));
+  register.run(
+    "daily-flow-antigravity",
+    oauthClientNames["daily-flow-antigravity"],
+    JSON.stringify([antigravityOAuthCallback]),
+  );
   const repository: AiAuthorizationRepository = {
     registeredRedirects(clientId) {
       const row = db

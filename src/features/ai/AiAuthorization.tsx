@@ -27,7 +27,7 @@ const permissions: Record<string, { label: string; description: string }> = {
 type AuthorizationDetails = {
   request: Record<string, string>;
   scopes: string[];
-  clientName: "Codex" | "Qoder";
+  clientName: "Codex" | "Qoder" | "Antigravity";
 };
 export function AiAuthorization() {
   const [details, setDetails] = useState<AuthorizationDetails>();

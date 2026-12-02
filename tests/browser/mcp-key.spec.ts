@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -504,6 +505,112 @@ test("Qoder 默认显示可复制的 OAuth 配置，授权与重新连接均显�
     expect(config.mcpServers.daily_flow.oauth.scopes).toEqual([
       "progress:read",
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Antigravity 复制配置后可分项授权、读取项目、刷新和撤销", async ({
+  page,
+}) => {
+  const f = await fixture(page, "antigravity-oauth");
+  try {
+    await page.goto(`${f.origin}/ai`);
+    await page.getByRole("button", { name: "连接 Antigravity" }).click();
+    const guide = page.getByRole("region", { name: "连接 Antigravity 指引" });
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: f.origin,
+      });
+    await guide.getByRole("button", { name: "复制连接配置" }).click();
+    await expect(guide.getByRole("button", { name: "已复制" })).toBeVisible();
+    const config = JSON.parse(
+      await page.evaluate(() => navigator.clipboard.readText()),
+    );
+    const server = config.mcpServers.daily_flow;
+    expect(server).toEqual({
+      serverUrl: f.origin + "/mcp",
+      oauth: { clientId: "daily-flow-antigravity" },
+    });
+
+    const callback = "https://antigravity.google/oauth-callback";
+    const verifier = randomBytes(32).toString("base64url");
+    const request = new URLSearchParams({
+      client_id: server.oauth.clientId,
+      resource: server.serverUrl,
+      redirect_uri: callback,
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      state: "antigravity-ui",
+      scope: "progress:read drafts:write",
+    });
+    // Handle the registered callback inside Playwright so the test stays local.
+    await page.route("https://antigravity.google/**", (route) =>
+      route.fulfill({ body: "OK" }),
+    );
+    await page.goto(`${f.origin}/oauth/authorize?${request}`);
+    await expect(
+      page.getByRole("heading", { name: "授权 Antigravity" }),
+    ).toBeVisible();
+    await page.getByLabel("读写本人日报草稿").uncheck();
+    await page.getByRole("button", { name: "允许所选能力" }).click();
+    await page.waitForURL(callback + "?**");
+    const returned = new URL(page.url()).searchParams;
+    expect(returned.get("state")).toBe(request.get("state"));
+    expect(returned.get("iss")).toBe(f.origin);
+    const code = returned.get("code");
+    if (!code) throw new Error("未收到授权码");
+    const exchange = (fields: Record<string, string>) =>
+      page.request.post(`${f.origin}/oauth/token`, {
+        form: {
+          client_id: server.oauth.clientId,
+          resource: server.serverUrl,
+          ...fields,
+        },
+      });
+    const issued = await exchange({
+      grant_type: "authorization_code",
+      code,
+      code_verifier: verifier,
+      redirect_uri: callback,
+    });
+    expect(issued.status()).toBe(200);
+    const token = await issued.json();
+    expect(token.scope).toBe("progress:read");
+    const refresh = (refresh_token: string) =>
+      exchange({ grant_type: "refresh_token", refresh_token });
+    const renewed = await refresh(token.refresh_token);
+    expect(renewed.status()).toBe(200);
+    const rotated = await renewed.json();
+    const client = await mcpClient(f.origin, rotated.access_token);
+    try {
+      const projects = await client.callTool({
+        name: "list_projects",
+        arguments: {},
+      });
+      expect(projects.isError).toBeUndefined();
+      expect(projects.structuredContent).toBeDefined();
+    } finally {
+      await client.close();
+    }
+    await page.goto(`${f.origin}/ai`);
+    const row = page
+      .getByRole("article")
+      .filter({
+        has: page.getByRole("heading", { name: "Antigravity", exact: true }),
+      });
+    await expect(row.getByText("已授权", { exact: true })).toBeVisible();
+    await row.getByRole("button", { name: "撤销连接" }).click();
+    await row.getByRole("button", { name: "重新授权" }).click();
+    const reconnect = page.getByRole("region", {
+      name: "重新授权 Antigravity",
+    });
+    expect(
+      JSON.parse(await reconnect.getByRole("textbox").inputValue()),
+    ).toEqual(config);
+    expect((await refresh(rotated.refresh_token)).status()).toBe(400);
   } finally {
     await f.close();
   }

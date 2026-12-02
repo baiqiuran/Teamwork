@@ -45,7 +45,11 @@ export function AiConnections() {
   const keyGuide =
     guide === "key" || guide === "qoder-key" || guide?.startsWith("replace:");
   const oauthClient =
-    guide === "qoder" || selected?.name === "Qoder" ? "Qoder" : "Codex";
+    guide === "antigravity" || selected?.client === "daily-flow-antigravity"
+      ? "Antigravity"
+      : guide === "qoder" || selected?.name === "Qoder"
+        ? "Qoder"
+        : "Codex";
   function closeGuide() {
     returnTo.current = guide === "qoder-key" ? "qoder" : guide;
     setGuide(undefined);
@@ -184,6 +188,13 @@ export function AiConnections() {
               连接 Qoder
             </button>
             <button
+              id="ai-open-antigravity"
+              className="secondary"
+              onClick={() => setGuide("antigravity")}
+            >
+              连接 Antigravity
+            </button>
+            <button
               id="ai-open-key"
               className="secondary"
               onClick={() => setGuide("key")}
@@ -272,6 +283,12 @@ export function AiConnections() {
                       </button>
                     )}
                   </>
+                ) : oauthClient === "Antigravity" ? (
+                  <p className="field-hint">
+                    {selected
+                      ? "在 Antigravity 的 MCP Servers 中找到 daily_flow，点击 Authenticate 重新选择日序权限。"
+                      : "打开 Antigravity 的 MCP 配置，把 daily_flow 合并到 mcpServers 并保存。在 MCP Servers 中点击 Authenticate，按提示完成日序授权。"}
+                  </p>
                 ) : (
                   <p className="field-hint">
                     若已使用 Node 连接日序，建议只启用一条连接，以免工具重复。

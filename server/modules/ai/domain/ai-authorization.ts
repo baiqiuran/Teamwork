@@ -1,6 +1,13 @@
 import { z } from "zod";
 
 export const qoderOAuthCallback = "qoder-cn://oauth/callback";
+export const antigravityOAuthCallback =
+  "https://antigravity.google/oauth-callback";
+export const oauthClientNames = {
+  "daily-flow-codex": "Codex",
+  qoder: "Qoder",
+  "daily-flow-antigravity": "Antigravity",
+} as const;
 
 export const capabilities = [
   "progress:read",
@@ -11,7 +18,7 @@ export const capabilities = [
 ] as const;
 export type Capability = (typeof capabilities)[number];
 export const authorizationRequest = z.object({
-  client_id: z.enum(["daily-flow-codex", "qoder"]),
+  client_id: z.enum(["daily-flow-codex", "qoder", "daily-flow-antigravity"]),
   // Preserve the registered spelling for native callbacks and code exchange.
   redirect_uri: z.string().refine((uri) => URL.canParse(uri)),
   resource: z.union([
@@ -101,6 +108,10 @@ function isRegisteredCallback(
   registeredRedirects: readonly string[],
 ) {
   const uri = request.redirect_uri;
+  if (request.client_id === "daily-flow-antigravity")
+    return (
+      uri === antigravityOAuthCallback && registeredRedirects.includes(uri)
+    );
   if (uri === qoderOAuthCallback) return registeredRedirects.includes(uri);
   const redirect = new URL(uri);
   if (!isLoopbackCallback(redirect)) return false;

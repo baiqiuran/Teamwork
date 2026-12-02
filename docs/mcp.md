@@ -22,6 +22,13 @@
 
 提交更新已有公开页；独立任务状态更新会改变已有公开任务模块的当前状态，历史日报状态快照不变。分享必须明确类型、对象、有效日期和模块；日报分享覆盖日期内全团队完整提交，不能限定成单成员。首版无服务端定时任务。
 
+## 成员连接 Antigravity
+
+1. 在日序「AI 连接 → 连接 Antigravity」点击「复制连接配置」。
+2. 打开 Antigravity 的 `mcp_config.json`。第一次配置可直接粘贴完整 JSON；已有其他服务时，只将 `daily_flow` 条目合并到 `mcpServers`。配置包含本站的 `serverUrl` 和公开客户端 ID `daily-flow-antigravity`。
+3. 保存后在 MCP Servers 中找到 `daily_flow`，点击 **Authenticate**，在日序勾选所需权限。浏览器会跳转到 Antigravity 官方回调页。如果客户端提示输入授权码，按页面提示复制并粘贴回 Antigravity。
+4. 在 Antigravity 对话中输入「使用日序列出项目」验证连接。需要停止访问时，在日序「AI 连接」找到 Antigravity 并点击「撤销连接」。[Google Antigravity MCP 文档](https://antigravity.google/docs/mcp)
+
 ## 成员连接 Qoder
 
 在日序「AI 连接 → 连接 Qoder」点击「复制连接配置」。打开 Qoder CN 的「连接器 → 添加连接器」，选择 JSON 并粘贴保存。在 Qoder 发起授权，核对日序页面上的成员权限并确认。Qoder 可能申请全部五项能力，日序默认只勾选请求范围内的查询团队进展和读写本人草稿。返回 Qoder 后，可让它「使用日序列出项目」验证连接。[Qoder 自定义连接器说明](https://docs.qoder.cn/qoder/connectors)

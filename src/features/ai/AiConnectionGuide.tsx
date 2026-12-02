@@ -6,22 +6,28 @@ export function AiConnectionGuide({
   reconnect = false,
 }: {
   scopes: string[];
-  client?: "Codex" | "Qoder";
+  client?: "Codex" | "Qoder" | "Antigravity";
   reconnect?: boolean;
 }) {
   const name = "daily_flow";
   const endpoint = `${window.location.origin}/mcp`;
-  const qoder = client === "Qoder";
+  const jsonConfig = client !== "Codex";
   const loginCommand = `codex mcp login ${name} --scopes ${scopes.join(",")}`;
-  const initialText = qoder
+  const initialText = jsonConfig
     ? JSON.stringify(
         {
           mcpServers: {
-            [name]: {
-              type: "streamable-http",
-              url: endpoint,
-              oauth: { enabled: true, clientId: "qoder", scopes },
-            },
+            [name]:
+              client === "Antigravity"
+                ? {
+                    serverUrl: endpoint,
+                    oauth: { clientId: "daily-flow-antigravity" },
+                  }
+                : {
+                    type: "streamable-http",
+                    url: endpoint,
+                    oauth: { enabled: true, clientId: "qoder", scopes },
+                  },
           },
         },
         null,
@@ -34,7 +40,7 @@ export function AiConnectionGuide({
           `if ($LASTEXITCODE -eq 0) { ${loginCommand} }`,
         ].join("\n");
   const [text, setText] = useState(initialText);
-  const buttonLabel = qoder
+  const buttonLabel = jsonConfig
     ? "复制连接配置"
     : reconnect
       ? "复制授权命令"
@@ -56,8 +62,8 @@ export function AiConnectionGuide({
       aria-label={reconnect ? `重新授权 ${client}` : `连接 ${client} 指引`}
     >
       <label>
-        {qoder
-          ? "Qoder 连接配置（JSON）"
+        {jsonConfig
+          ? `${client} 连接配置（JSON）`
           : reconnect
             ? "授权命令"
             : "PowerShell 连接并授权命令"}
@@ -67,7 +73,7 @@ export function AiConnectionGuide({
             setText(event.target.value);
             setCopyLabel(buttonLabel);
           }}
-          rows={qoder ? 7 : reconnect ? 3 : 5}
+          rows={jsonConfig ? 7 : reconnect ? 3 : 5}
           spellCheck={false}
         />
       </label>

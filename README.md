@@ -6,7 +6,7 @@
 
 当前代码提供同一站点多团队的网页与成员授权 MCP 服务：创建团队持续开放，一个账号只属于一个团队，团队内部数据相互隔离；已验证 Codex 接入。公开链接支持免登录读取。2026-09-23 已在单台 Ubuntu ECS 上完成单实例接管和首次手工发布，生产运行提交 `402863b909615ed0b3d74a44473dd40f11e581f3`。自动发布已停用，现行发布和恢复步骤见[手工发布与人工恢复](docs/manual-release.md)。
 
-[快速开始](#快速开始) · [配置](#配置) · [Qoder 接入](#qoder-接入) · [Codex 接入](#codex-接入) · [技术架构](#技术架构) · [开发与验证](#开发与验证) · [数据与备份](#数据与备份) · [常见问题](#常见问题)
+[快速开始](#快速开始) · [配置](#配置) · [Qoder 接入](#qoder-接入) · [Antigravity 接入](#antigravity-接入) · [Codex 接入](#codex-接入) · [技术架构](#技术架构) · [开发与验证](#开发与验证) · [数据与备份](#数据与备份) · [常见问题](#常见问题)
 
 ## 功能与使用流程
 
@@ -140,6 +140,10 @@ PORT=4320 DAILY_DATABASE_PATH=./data/daily-flow.sqlite npm start
 在「AI 连接 → 连接 Qoder」复制配置，粘贴到 Qoder CN 的自定义 MCP 连接器，再按提示在日序确认授权。使用本地 Node 包时可选择「改用授权 Key」。见 [Qoder 接入步骤](docs/mcp.md#成员连接-qoder)。
 
 Qoder 桌面端使用客户端 ID `qoder`，通过本机动态端口的 `http://127.0.0.1:<端口>/oauth/callback` 接收授权结果。使用 `qoder-cn://oauth/callback` 的版本也可通过默认配置接入。若用 `DAILY_CODEX_REDIRECT_URIS` 自定义列表，可在其中保留该完整地址以兼容原有深层链接。
+
+## Antigravity 接入
+
+在「AI 连接 → 连接 Antigravity」复制配置，将 `daily_flow` 添加到 Antigravity 的 MCP 配置并完成成员授权。[Antigravity 接入步骤](docs/mcp.md#成员连接-antigravity)
 
 ## Codex 接入
 
